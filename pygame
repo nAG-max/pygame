@@ -1,0 +1,113 @@
+import pygame
+import random
+import sys
+import time
+
+pygame.init()
+WIDTH, HEIGHT = 600, 800
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("2.5D Racing Game")
+
+clock = pygame.time.Clock()
+FPS = 60
+
+# Colors
+WHITE = (255, 255, 255)
+GRAY = (60, 60, 60)
+YELLOW = (200, 200, 0)
+RED = (200, 0, 0)
+BLUE = (0, 0, 200)
+
+# Player Car
+player = pygame.Rect(WIDTH // 2 - 20, HEIGHT - 120, 40, 80)
+player_speed = 8
+lateral_speed = 0
+
+# Road effect
+line_y_offsets = [i * 100 for i in range(10)]
+line_speed = 10
+
+# Opponent cars
+enemies = []
+enemy_timer = 0
+enemy_interval = 90
+
+# Game stats
+start_time = time.time()
+distance = 0
+game_over = False
+
+font = pygame.font.SysFont("Arial", 30)
+big_font = pygame.font.SysFont("Arial", 70)
+
+def draw_road():
+    screen.fill(GRAY)
+    mid_x = WIDTH // 2
+    for i, y in enumerate(line_y_offsets):
+        y_mod = y + distance * 5 % (HEIGHT + 100)
+        if y_mod > HEIGHT:
+            continue
+        thickness = max(1, int((HEIGHT - y_mod) / 200))
+        length = max(20, int((HEIGHT - y_mod) / 3))
+        pygame.draw.rect(screen, YELLOW, (mid_x - thickness // 2, y_mod, thickness, length))
+
+def spawn_enemy():
+    lane = random.choice([-1, 0, 1])
+    x = WIDTH // 2 + lane * 100 - 20
+    enemies.append({"y": -100, "x": x, "scale": 0.3 + random.random() * 0.4})
+
+def draw_enemies():
+    for e in enemies:
+        rect = pygame.Rect(e["x"], e["y"], int(40 * e["scale"]), int(80 * e["scale"]))
+        pygame.draw.rect(screen, RED, rect)
+
+def update_enemies():
+    global game_over
+    for e in enemies:
+        e["y"] += line_speed * e["scale"]
+        if e["y"] > HEIGHT - 100 * e["scale"]:
+            if abs(e["x"] - player.x) < 40 * e["scale"]:
+                game_over = True
+    enemies[:] = [e for e in enemies if e["y"] < HEIGHT + 100]
+
+while True:
+    dt = clock.tick(FPS) / 1000
+    distance += 1
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+
+    keys = pygame.key.get_pressed()
+    lateral_speed = 0
+    if keys[pygame.K_LEFT]:
+        lateral_speed = -player_speed
+    if keys[pygame.K_RIGHT]:
+        lateral_speed = player_speed
+    player.x = max(50, min(WIDTH - 50 - player.width, player.x + lateral_speed))
+
+    enemy_timer += 1
+    if enemy_timer > enemy_interval:
+        spawn_enemy()
+        enemy_timer = 0
+
+    draw_road()
+    draw_enemies()
+    update_enemies()
+    pygame.draw.rect(screen, BLUE, player)
+
+    # Display distance/time
+    elapsed = time.time() - start_time
+    info = font.render(f"Time: {int(elapsed)}s  Distance: {distance}m", True, WHITE)
+    screen.blit(info, (10, 10))
+
+    if game_over:
+        over = big_font.render("CRASH!", True, RED)
+        screen.blit(over, (WIDTH // 2 - over.get_width() // 2, HEIGHT // 3))
+        pygame.display.update()
+        pygame.time.wait(2000)
+        pygame.quit()
+        sys.exit()
+
+    pygame.display.update()
